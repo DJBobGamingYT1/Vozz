@@ -1,68 +1,96 @@
 import { DurableObject } from "cloudflare:workers";
 
-/**
- * Welcome to Cloudflare Workers! This is your first Durable Objects application.
- *
- * - Run `npm run dev` in your terminal to start a development server
- * - Open a browser tab at http://localhost:8787/ to see your Durable Object in action
- * - Run `npm run deploy` to publish your application
- *
- * Learn more at https://developers.cloudflare.com/durable-objects
- */
-
-/**
- * Env provides a mechanism to reference bindings declared in wrangler.jsonc within JavaScript
- *
- * @typedef {Object} Env
- * @property {DurableObjectNamespace} MY_DURABLE_OBJECT - The Durable Object namespace binding
- */
-
-/** A Durable Object's behavior is defined in an exported Javascript class */
 export class MyDurableObject extends DurableObject {
-	/**
-	 * The constructor is invoked once upon creation of the Durable Object, i.e. the first call to
-	 * 	`DurableObjectStub::get` for a given identifier (no-op constructors can be omitted)
-	 *
-	 * @param {DurableObjectState} ctx - The interface for interacting with Durable Object state
-	 * @param {Env} env - The interface to reference bindings declared in wrangler.jsonc
-	 */
-	constructor(ctx, env) {
-		super(ctx, env);
-	}
+  constructor(ctx, env) {
+    super(ctx, env);
+  }
 
-	/**
-	 * The Durable Object exposes an RPC method sayHello which will be invoked when a Durable
-	 *  Object instance receives a request from a Worker via the same method invocation on the stub
-	 *
-	 * @param {string} name - The name provided to a Durable Object instance from a Worker
-	 * @returns {Promise<string>} The greeting to be sent back to the Worker
-	 */
-	async sayHello(name) {
-		return `Hello, ${name}!`;
-	}
+  async fetch(request) {
+    if (request.headers.get("Upgrade") !== "websocket") {
+      return new Response("Expected WebSocket upgrade", { status: 426 });
+    }
+
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+
+    // Hibernation WebSocket API: lets Cloudflare hibernate idle DOs cleanly
+    this.ctx.acceptWebSocket(server);
+
+    const url = new URL(request.url);
+    const room = url.searchParams.get("room") || "general";
+    const user = url.searchParams.get("user") || "anon";
+    server.serializeAttachment({ room, user });
+
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+    });
+  }
+
+  async webSocketMessage(ws, message) {
+    const meta = ws.deserializeAttachment() || { room: "general", user: "anon" };
+    const text = typeof message === "string" ? message : new TextDecoder().decode(message);
+
+    const payload = JSON.stringify({
+      type: "chat",
+      room: meta.room,
+      user: meta.user,
+      text,
+      time: Date.now(),
+    });
+
+    for (const peer of this.ctx.getWebSockets()) {
+      const peerMeta = peer.deserializeAttachment() || { room: "general" };
+      if (peerMeta.room === meta.room && peer.readyState === WebSocket.READY_STATE_OPEN) {
+        try {
+          peer.send(payload);
+        } catch {
+          // Ignore dead sockets; webSocketClose/Error handles cleanup
+        }
+      }
+    }
+  }
+
+  async webSocketClose(ws, code, reason, wasClean) {
+    try {
+      ws.close(code, reason || "Bye");
+    } catch {
+      // Already closed
+    }
+  }
+
+  async webSocketError(ws, error) {
+    try {
+      ws.close(1011, "WebSocket error");
+    } catch {
+      // Already closed
+    }
+  }
 }
 
 export default {
-	/**
-	 * This is the standard fetch handler for a Cloudflare Worker
-	 *
-	 * @param {Request} request - The request submitted to the Worker from the client
-	 * @param {Env} env - The interface to reference bindings declared in wrangler.jsonc
-	 * @param {ExecutionContext} ctx - The execution context of the Worker
-	 * @returns {Promise<Response>} The response to be sent back to the client
-	 */
-	async fetch(request, env, ctx) {
-		// Create a stub to open a communication channel with the Durable Object
-		// instance named "foo".
-		//
-		// Requests from all Workers to the Durable Object instance named "foo"
-		// will go to a single remote Durable Object instance.
-		const stub = env.MY_DURABLE_OBJECT.getByName("foo");
+  async fetch(request, env) {
+    // Optional: block requests missing your shared client key if VOZZ_CLIENT_KEY is set
+    if (env.VOZZ_CLIENT_KEY) {
+      const providedKey = request.headers.get("X-Vozz-Key");
+      if (providedKey !== env.VOZZ_CLIENT_KEY) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+    }
 
-		// Call the `sayHello()` RPC method on the stub to invoke the method on
-		// the remote Durable Object instance.
-		const greeting = await stub.sayHello("world");
+    const url = new URL(request.url);
+    const room = url.searchParams.get("room") || "general";
 
-		return new Response(greeting);
-	},
+    // One Durable Object instance per room name
+    const id = env.MY_DURABLE_OBJECT.idFromName(`room:${room}`);
+    const stub = env.MY_DURABLE_OBJECT.get(id);
+
+    if (request.headers.get("Upgrade") === "websocket") {
+      return stub.fetch(request);
+    }
+
+    return new Response(`Vozz chat room endpoint ready (room: ${room}). Connect via WebSocket.`, {
+      status: 200,
+    });
+  },
 };

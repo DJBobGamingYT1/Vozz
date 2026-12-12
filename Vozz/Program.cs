@@ -26,7 +26,7 @@ namespace HelloPhotinoApp
                 .Center()
                 // Users can resize windows by default.
                 // Let's make this one fixed instead.
-                .SetResizable(false)
+                .SetResizable(true)
                 .RegisterCustomSchemeHandler("app", (object sender, string scheme, string url, out string contentType) =>
                 {
                     contentType = "text/javascript";
@@ -54,7 +54,7 @@ namespace HelloPhotinoApp
                     // "window.external.receiveMessage(callback: Function)"
                     window.SendWebMessage(response);
                 })
-                .Load("wwwroot/index.html"); // Can be used with relative path strings or "new URI()" instance to load a website.
+                .Load("test/index.html"); // Can be used with relative path strings or "new URI()" instance to load a website.
 
             window.WaitForClose(); // Starts the application event loop
         }

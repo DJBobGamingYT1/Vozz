@@ -15,6 +15,7 @@ namespace Vozz.Server
         private const string HeaderName = "X-Vozz-Key";
 
         private readonly HttpClient _httpClient = new HttpClient();
+        private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
         private readonly string _httpBaseUrl;
         private readonly string _wsUrl;
         private readonly string? _clientKey;
@@ -22,14 +23,15 @@ namespace Vozz.Server
         private ClientWebSocket? _socket;
         private CancellationTokenSource? _receiveCts;
         private Task? _receiveLoopTask;
+        private int _disconnectNotified;
 
         public event Action<string>? OnMessageReceived;
         public event Action<string>? OnDisconnected;
 
         public bool IsConnected => _socket?.State == WebSocketState.Open;
+        public string? CurrentRoom { get; private set; }
+        public string? CurrentUser { get; private set; }
 
-        // Pass either https://your-worker.workers.dev or wss://your-worker.workers.dev.
-        // Optionally pass an explicit envFilePath; otherwise searches for .env automatically.
         public CloudflareWorkerClient(string workerUrl, string? envFilePath = null)
         {
             string trimmed = workerUrl.Trim().TrimEnd('/');
@@ -69,7 +71,6 @@ namespace Vozz.Server
             }
         }
 
-        // Simple HTTP GET to a Worker route (e.g. "/health" or "")
         public async Task<string> GetAsync(string path = "", CancellationToken ct = default)
         {
             string url = BuildHttpUrl(path);
@@ -78,7 +79,6 @@ namespace Vozz.Server
             return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         }
 
-        // Simple HTTP POST sending JSON and returning text response
         public async Task<string> PostJsonAsync(string path, object payload, CancellationToken ct = default)
         {
             string url = BuildHttpUrl(path);
@@ -89,45 +89,95 @@ namespace Vozz.Server
             return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         }
 
-        // Open WebSocket connection to the Worker (optional path like "/ws" or "/room?room=general&user=dj")
-        public async Task ConnectWebSocketAsync(string path = "", CancellationToken ct = default)
+        // Connects to a Durable Object room via your Worker (?room=...&user=...)
+        public Task ConnectToRoomAsync(string room, string user, string path = "", CancellationToken ct = default)
         {
-            await DisconnectAsync().ConfigureAwait(false);
+            string cleanRoom = string.IsNullOrWhiteSpace(room) ? "general" : room.Trim();
+            string cleanUser = string.IsNullOrWhiteSpace(user) ? "anon" : user.Trim();
 
-            string cleanPath = BuildSocketPath(path);
-            var uri = new Uri(_wsUrl + cleanPath);
+            CurrentRoom = cleanRoom;
+            CurrentUser = cleanUser;
 
-            _socket = new ClientWebSocket();
-            if (!string.IsNullOrEmpty(_clientKey))
-            {
-                _socket.Options.SetRequestHeader(HeaderName, _clientKey);
-            }
+            string basePart = BuildSocketPath(path);
+            string sep = basePart.Contains('?') ? "&" : "?";
+            string query = $"{basePart}{sep}room={Uri.EscapeDataString(cleanRoom)}&user={Uri.EscapeDataString(cleanUser)}";
 
-            await _socket.ConnectAsync(uri, ct).ConfigureAwait(false);
-
-            _receiveCts = new CancellationTokenSource();
-            _receiveLoopTask = Task.Run(() => ReceiveLoopAsync(_socket, _receiveCts.Token));
+            return ConnectWebSocketAsync(query, ct);
         }
 
-        // Send a plain string or JSON string over WebSocket
+        public async Task ConnectWebSocketAsync(string pathOrQuery = "", CancellationToken ct = default)
+        {
+            await DisconnectAsync(notify: false).ConfigureAwait(false);
+
+            string cleanPath = BuildSocketPath(pathOrQuery);
+            var uri = new Uri(_wsUrl + cleanPath);
+
+            var socket = new ClientWebSocket();
+            if (!string.IsNullOrEmpty(_clientKey))
+            {
+                socket.Options.SetRequestHeader(HeaderName, _clientKey);
+            }
+
+            await socket.ConnectAsync(uri, ct).ConfigureAwait(false);
+
+            _socket = socket;
+            Interlocked.Exchange(ref _disconnectNotified, 0);
+
+            _receiveCts = new CancellationTokenSource();
+            _receiveLoopTask = Task.Run(() => ReceiveLoopAsync(socket, _receiveCts.Token));
+        }
+
         public async Task SendTextAsync(string message, CancellationToken ct = default)
         {
-            if (_socket == null || _socket.State != WebSocketState.Open)
+            ClientWebSocket? socket = _socket;
+            if (socket == null || socket.State != WebSocketState.Open)
                 throw new InvalidOperationException("WebSocket is not connected.");
 
             byte[] bytes = Encoding.UTF8.GetBytes(message);
-            await _socket.SendAsync(
-                new ArraySegment<byte>(bytes),
-                WebSocketMessageType.Text,
-                endOfMessage: true,
-                ct).ConfigureAwait(false);
+
+            await _sendLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (socket.State != WebSocketState.Open)
+                    throw new InvalidOperationException("WebSocket is not connected.");
+
+                await socket.SendAsync(
+                    new ArraySegment<byte>(bytes),
+                    WebSocketMessageType.Text,
+                    endOfMessage: true,
+                    ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
         }
 
-        // Helper to send an object serialized as JSON over WebSocket
         public Task SendJsonAsync(object payload, CancellationToken ct = default)
         {
             string json = JsonSerializer.Serialize(payload);
             return SendTextAsync(json, ct);
+        }
+
+        // Sends a standard room chat payload if room/user are already set
+        public Task SendChatAsync(string text, CancellationToken ct = default)
+        {
+            return SendJsonAsync(new
+            {
+                type = "chat",
+                room = CurrentRoom ?? "general",
+                user = CurrentUser ?? "anon",
+                text
+            }, ct);
+        }
+
+        private void NotifyDisconnected(string reason)
+        {
+            if (Interlocked.Exchange(ref _disconnectNotified, 1) == 0)
+            {
+                CurrentRoom = null;
+                OnDisconnected?.Invoke(reason);
+            }
         }
 
         private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken ct)
@@ -148,7 +198,9 @@ namespace Vozz.Server
 
                         if (result.MessageType == WebSocketMessageType.Close)
                         {
-                            OnDisconnected?.Invoke("Closed by server");
+                            NotifyDisconnected(string.IsNullOrWhiteSpace(result.CloseStatusDescription)
+                                ? "Closed by server"
+                                : result.CloseStatusDescription);
                             return;
                         }
 
@@ -161,15 +213,17 @@ namespace Vozz.Server
             }
             catch (OperationCanceledException)
             {
-                // Normal disconnect
+                // Normal local disconnect
             }
             catch (Exception ex)
             {
-                OnDisconnected?.Invoke(ex.Message);
+                NotifyDisconnected(ex.Message);
             }
         }
 
-        public async Task DisconnectAsync()
+        public Task DisconnectAsync() => DisconnectAsync(notify: false);
+
+        private async Task DisconnectAsync(bool notify)
         {
             if (_receiveCts != null)
             {
@@ -199,6 +253,15 @@ namespace Vozz.Server
 
                 _socket.Dispose();
                 _socket = null;
+            }
+
+            if (notify)
+            {
+                NotifyDisconnected("Disconnected");
+            }
+            else
+            {
+                CurrentRoom = null;
             }
         }
 
@@ -290,8 +353,9 @@ namespace Vozz.Server
 
         public async ValueTask DisposeAsync()
         {
-            await DisconnectAsync().ConfigureAwait(false);
+            await DisconnectAsync(notify: false).ConfigureAwait(false);
             _httpClient.Dispose();
+            _sendLock.Dispose();
         }
     }
 }
