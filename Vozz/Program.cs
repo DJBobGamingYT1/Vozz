@@ -1,6 +1,7 @@
 ﻿using Photino.NET;
 using System.Drawing;
 using System.Text;
+using Vozz.Server;
 
 namespace HelloPhotinoApp
 {
@@ -13,6 +14,7 @@ namespace HelloPhotinoApp
         {
             // Window title declared here for visibility
             string windowTitle = "Photino for .NET Demo App";
+            CloudflareWorkerClient cloudflareWorkerClient = new CloudflareWorkerClient("https://vozz-server.djbob.workers.dev/");
 
             // Creating a new PhotinoWindow instance with the fluent API
             var window = new PhotinoWindow()
