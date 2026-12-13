@@ -1,0 +1,23 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
+
+body {
+    font-family: "Roboto";
+    font-size: 15px;
+}
+
+#messagesList {
+    display: flex;
+    flex-direction: column;
+    list-style-type: none;
+    gap: 15px;
+}
+
+.message {
+    display: list-item;
+    list-style-type: none;
+}
+
+.message > .username {
+    display: list-item;
+    font-size: 18px;
+}

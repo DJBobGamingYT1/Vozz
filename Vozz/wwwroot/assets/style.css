@@ -1,4 +1,4 @@
-.chat-box {
+.message-box {
     height: 100%;
     background-color: #222222;
     color: #ebebeb;
@@ -8,20 +8,28 @@
     overflow: hidden;
     overflow-wrap: anywhere;
     border-radius: inherit;
+    border-top-left-radius: 5px;
+    border-top-right-radius: 5px;
 }
 
 .room-name {
-    width: 100%;
-    height: 5%;
-    background-color: #222222;
-    color: #ebebeb;
     display: flex;
     justify-content: center;
     align-items: center;
+    width: 100%;
+    height: 50px;
+    background-color: #222222;
+    color: #ebebeb;
     border-radius: inherit;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
 }
 
-.chat-text {
+#messagesList {
+    display: flex;
+    flex-direction: column;
+    list-style-type: none;
+    gap: 15px;
     margin-bottom: 1%;
     margin-left: 1%;
     margin-right: 5%;
@@ -33,32 +41,57 @@
     border-radius: inherit;
 }
 
-.type-box {
-    margin: 0 0 1% 0;
-    width: 98%;
+.message {
+    display: list-item;
+    list-style-type: none;
+    animation: popIn 0.20s ease-out forwards;
+}
+
+.message > .username {
+    display: list-item;
+    font-size: 18px;
+}
+
+.chatbox-container {
+    display: flex;
+    position: relative;
+    flex-wrap: wrap;
+    flex-direction: row;
+    left: 10px;
+    width: calc(100% - 20px);
+}
+
+.chatbox-container > input,
+.chatbox-container > button {
+    margin: 0 0 10px 0;
     height: 40px;
     align-self: center;
     box-sizing: border-box;
     background-color: #2f4f7e;
     border: none;
-    flex: none;
-    padding: 1%;
-    border-radius: inherit;
+    flex: 0 0 150px;
+    padding: 5px;
+    border-radius: 10px;
 }
 
-.type-box::placeholder {
+.chatbox-container > .chatbox {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.chatbox::placeholder {
     color: #bbbbbb;
 }
 
-
-.room-join-button {
+.room-button {
     color: #ebebeb;
     background-color: #222222;
     border: none;
     border-radius: inherit;
+    padding: 5px;
 }
 
-.room-input {
+#room-id {
     height: 50px;
     background-color: #222222;
     color: #ebebeb;
@@ -70,4 +103,29 @@
     font-size: 200%;
     padding: 0 0 0 1%;
     border-radius: inherit;
+}
+
+#username {
+    height: 25px;
+    background-color: #222222;
+    color: #ebebeb;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    border: none;
+    font-size: 100%;
+    padding: 5px;
+    border-radius: inherit;
+}
+
+@keyframes popIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }

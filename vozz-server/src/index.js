@@ -21,6 +21,8 @@ export class MyDurableObject extends DurableObject {
     const user = url.searchParams.get("user") || "anon";
     server.serializeAttachment({ room, user });
 
+    console.log("User " + user + " Joined on Room " + room);
+
     return new Response(null, {
       status: 101,
       webSocket: client,
@@ -54,6 +56,7 @@ export class MyDurableObject extends DurableObject {
   async webSocketClose(ws, code, reason, wasClean) {
     try {
       ws.close(code, reason || "Bye");
+      console.log("Some User Left a Room");
     } catch {
       // Already closed
     }

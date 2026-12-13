@@ -3,13 +3,21 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="stylesheet" href="style.css">
         <title>Vozz Testing</title>
     </head>
     <body>
-        <input type="text" id="chatbox" placeholder="Say something here">
+        <h1 id="current-room-status">Not Connected To a Room yet</h1>
+        <input disabled type="text" id="chatbox" placeholder="Say something here">
         <input type="text" id="room-id" placeholder="Room ID">
-        <button id="connect-room" onclick="connectRoomWithID()">Connect to Room</button>
-        <button disabled id="disconnect-room" onclick="disconnectRoom()">Disconnect</button>
+        <input type="text" id="username" placeholder="Username">
+        <button id="connect-room">Connect to Room</button>
+        <button disabled id="disconnect-room">Disconnect</button>
+        <button disabled id="send-message">Send Message</button>
+
+        <ol id="messagesList">
+            
+        </ol>
 
         <script src="app://dynamic.js"></script>
         <script src="test.js"></script>

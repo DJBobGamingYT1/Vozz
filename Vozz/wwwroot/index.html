@@ -1,31 +1,41 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vozz</title>
-    <link rel="stylesheet" href="assets/main.css" />
-    <link rel="stylesheet" href="assets/style.css" />
-</head>
-<body>
-    <div class="left">
-        <input class="room-input" name="room input" placeholder="room id">
-        <button class="room-join-button" type="button">Join room</button>
-    </div>
-    <div class="right">    
-        <div class="room-name">{name of the room} room</div>
-        <div class="chat-box">
-            <div class="chat-text">
-                Hello, did you have a good day?<br>
-                For me yes.<br>
-                Hey its me, its verity, ask me anything.<br>
-                MAMAMIA<br>
-                El pasta de la mama
-                6767676767676767676767676767676767676767676767676767676767676767676767
+    <head>
+        <meta charset="UTF-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Vozz</title>
+        <link rel="stylesheet" href="assets/main.css" />
+        <link rel="stylesheet" href="assets/style.css" />
+    </head>
+    <body>
+        <div class="left">
+            <input type="text" id="room-id" placeholder="Room ID">
+            <div class="button-grid">
+                <button class="room-button join" id="connect-room" type="button">Join room</button>
+                <button class="room-button leave" id="disconnect-room" type="button" disabled>Leave room</button>
             </div>
-            <input class="type-box" placeholder="Send message in this channel">
-        </div>        
-    </div>
-</body>
+            <div class="atBottom">
+                <input type="text" id="username" placeholder="Username">
+            </div>
+        </div>
+        <div class="right">    
+            <div class="room-name">No Room Joined Yet</div>
+            <div class="message-box">
+                <ol id="messagesList">
+                    <li class="message">
+                        <span class="username">DJBobGamingYT</span>
+                        <span class="messageText">hello</span>
+                    </li>
+                </ol>
+                <div class="chatbox-container">
+                    <input type="text" class="chatbox" placeholder="Send message in this channel">
+                    <button disabled id="send-message">Send Message</button>
+                </div>
+            </div>        
+        </div>
+
+        <script src="main.js"></script>
+        <script src="app://dynamic.js"></script>
+    </body>
 </html>
