@@ -83,6 +83,10 @@
     color: #bbbbbb;
 }
 
+.username-box {
+    border-radius: inherit;
+}
+
 .room-button {
     color: #ebebeb;
     background-color: #222222;
@@ -93,6 +97,8 @@
 
 #room-id {
     height: 50px;
+    min-width: 0px;
+    width: 100%;
     background-color: #222222;
     color: #ebebeb;
     display: flex;
@@ -103,10 +109,12 @@
     font-size: 200%;
     padding: 0 0 0 1%;
     border-radius: inherit;
+    box-sizing: border-box;
 }
 
 #username {
     height: 25px;
+    width: 50%;
     background-color: #222222;
     color: #ebebeb;
     display: flex;
@@ -117,6 +125,7 @@
     font-size: 100%;
     padding: 5px;
     border-radius: inherit;
+    box-sizing: border-box;
 }
 
 @keyframes popIn {

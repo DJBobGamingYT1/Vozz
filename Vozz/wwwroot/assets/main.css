@@ -31,11 +31,34 @@ body {
 .left {
     width: 350px;
     background-color: #22222255;
+    border-bottom-left-radius: 0;
+    border-top-left-radius: 0;
 }
 
-.atBottom {
-    position: absolute;
-    bottom: 20px;
+.atBottomLeft, .atTopLeft {
+    height: 50%;
+    display: flex;
+    border-radius: 10px;
+    gap: 10px;
+}
+
+.atBottomLeft {
+    justify-content: flex-start;
+    align-items: flex-end;
+    flex-direction: row;
+}
+
+.atTopLeft
+{
+    align-items: flex-start;
+    flex-direction: column;
+}
+
+.button-grid {
+    display: flex;
+    flex-direction: row;
+    border-radius: inherit;
+    gap: 10px;
 }
 
 input, button, textarea {
